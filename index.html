@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bento Helper - Asisten Bekal Lucu</title>
+    <!-- Tailwind CSS untuk desain UI yang cantik -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Poppins sesuai permintaan -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #fffaf5;
+            color: #4a4a4a;
+        }
+        .bento-card {
+            background: #ffffff;
+            border: 3px solid #ffcfd2;
+            border-radius: 24px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .bento-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 20px rgba(255, 142, 148, 0.15);
+            border-color: #ff8e94;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #ff8e94 0%, #ff7077 100%);
+            color: white;
+            border-radius: 9999px;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover {
+            transform: scale(1.02);
+            filter: brightness(1.05);
+        }
+        .chip {
+            background-color: #fff0f3;
+            color: #ff4d6d;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            margin: 4px;
+            border: 1px solid #ffccd5;
+            font-weight: 600;
+        }
+        .tab-active {
+            border-bottom: 4px solid #ff8e94;
+            color: #ff8e94;
+            font-weight: 700;
+        }
+        /* Style untuk langkah-langkah di modal */
+        .step-box {
+            background: #fdf2f2;
+            border-radius: 18px;
+            padding: 16px;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+            border: 1px solid #ffe4e6;
+        }
+        .step-icon {
+            font-size: 1.5rem;
+            background: white;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            flex-shrink: 0;
+        }
+        /* Custom Input */
+        .custom-input {
+            border: 2px solid #ffe8e0;
+            border-radius: 16px;
+            padding: 12px 20px;
+            outline: none;
+            width: 100%;
+        }
+        .custom-input:focus {
+            border-color: #ff8e94;
+        }
+        /* Animasi Modal */
+        .modal-overlay {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+    <div id="app" class="max-w-2xl mx-auto bg-white/80 backdrop-blur-md rounded-[2rem] p-6 shadow-2xl border border-white">
+        
+        <!-- Header & Language Switcher -->
+        <header class="flex justify-between items-center mb-10">
+            <h1 class="text-3xl font-bold text-pink-500 flex items-center gap-2">
+                <span>🍱</span>
+                <span v-if="lang === 'jp'">お弁当ヘルパー</span>
+                <span v-else>Bento Helper</span>
+            </h1>
+            <div class="flex bg-pink-50 rounded-full p-1 gap-1">
+                <button v-for="l in ['id', 'jp', 'en']" @click="lang = l" 
+                    :class="lang === l ? 'bg-white text-pink-500 shadow-sm' : 'text-pink-300'"
+                    class="px-3 py-1 rounded-full text-[10px] font-bold uppercase transition-all">
+                    {{ l }}
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex justify-around mb-8 border-b-2 border-pink-50">
+            <button @click="currentView = 'A'" :class="['pb-4 px-2 transition-all', currentView === 'A' ? 'tab-active' : 'text-gray-300']">
+                {{ t.tabA }}
+            </button>
+            <button @click="currentView = 'B'" :class="['pb-4 px-2 transition-all', currentView === 'B' ? 'tab-active' : 'text-gray-300']">
+                {{ t.tabB }}
+            </button>
+        </nav>
+
+        <!-- Section A: By Difficulty -->
+        <div v-if="currentView === 'A'" class="space-y-6">
+            <p class="text-center text-gray-500 font-medium">{{ t.questionA }}</p>
+            <div class="grid grid-cols-3 gap-3">
+                <button v-for="level in levels" @click="selectLevel(level.id)" 
+                    class="p-4 rounded-3xl border-2 flex flex-col items-center gap-2 transition-all"
+                    :class="selectedLevel === level.id ? 'border-pink-400 bg-pink-50' : 'border-gray-100 bg-white'">
+                    <span class="text-4xl">{{ level.emoji }}</span>
+                    <span class="font-bold text-[10px] uppercase tracking-wider">{{ t[level.id] }}</span>
+                </button>
+            </div>
+
+            <div v-if="recommendationsA.length > 0" class="mt-8 grid gap-4">
+                <div v-for="recipe in recommendationsA" @click="openDetail(recipe)" class="bento-card p-5 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-lg font-bold text-pink-600">{{ recipe.title[lang] }}</h3>
+                        <p class="text-xs text-gray-400 italic">{{ recipe.description[lang] }}</p>
+                    </div>
+                    <span class="text-2xl opacity-30">➔</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section B: From Ingredients -->
+        <div v-if="currentView === 'B'" class="space-y-6">
+            <p class="text-center text-gray-500 font-medium">{{ t.questionB }}</p>
+            
+            <div class="bg-white p-6 rounded-[2rem] border-2 border-orange-100 shadow-sm space-y-4">
+                <div class="flex gap-2">
+                    <input type="text" v-model="customInput" :placeholder="t.placeholder" 
+                        class="custom-input text-sm" @keyup.enter="addCustom">
+                    <button @click="addCustom" class="btn-primary px-6 font-bold">+</button>
+                </div>
+
+                <div class="min-h-[40px] flex flex-wrap gap-1 p-2 bg-orange-50/50 rounded-2xl">
+                    <span v-if="selectedIngredients.length === 0" class="text-gray-400 text-xs italic p-2">{{ t.noIngredients }}</span>
+                    <span v-for="(ing, index) in selectedIngredients" :key="index" class="chip">
+                        {{ ing.name[lang] }}
+                        <button @click="removeIng(index)" class="ml-2 font-black">×</button>
+                    </span>
+                </div>
+
+                <div class="pt-2">
+                    <p class="text-[10px] text-orange-400 font-bold mb-3 uppercase tracking-widest">{{ t.quickAdd }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button v-for="ing in quickList" @click="addIng(ing)" 
+                            class="bg-orange-100/50 text-orange-700 px-3 py-1.5 rounded-xl text-[10px] font-bold hover:bg-orange-200 transition-all"
+                            :disabled="selectedIngredients.some(i => i.id === ing.id)">
+                            + {{ ing.name[lang] }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <button @click="findBento" class="w-full btn-primary py-5 font-bold shadow-xl flex items-center justify-center gap-2 text-lg">
+                <span>🔎</span> {{ t.findButton }}
+            </button>
+
+            <div v-if="recommendationsB.length > 0" class="mt-8 space-y-4">
+                <div v-for="recipe in recommendationsB" @click="openDetail(recipe)" class="bento-card p-5 flex justify-between items-center">
+                    <div>
+                        <h3 class="text-lg font-bold text-orange-600">{{ recipe.title[lang] }}</h3>
+                        <p class="text-xs text-gray-400">{{ recipe.description[lang] }}</p>
+                    </div>
+                    <span class="text-2xl opacity-30">➔</span>
+                </div>
+            </div>
+            <div v-else-if="searchClicked" class="text-center py-10">
+                <p class="text-5xl mb-4">😿</p>
+                <p class="text-sm font-bold text-gray-400">{{ t.noResult }}</p>
+            </div>
+        </div>
+
+        <!-- Recipe Detail Modal -->
+        <div v-if="selectedRecipe" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4" @click.self="selectedRecipe = null">
+            <div class="bg-white w-full max-w-xl rounded-[3rem] max-h-[90vh] overflow-y-auto p-8 relative shadow-2xl animate-in zoom-in duration-300">
+                <button @click="selectedRecipe = null" class="absolute top-8 right-8 text-3xl text-gray-200 hover:text-pink-500 transition-colors">×</button>
+                
+                <div class="text-center mb-8">
+                    <span class="text-6xl mb-4 block">{{ selectedRecipe.icon }}</span>
+                    <h2 class="text-3xl font-bold text-gray-800">{{ selectedRecipe.title[lang] }}</h2>
+                    <p class="text-pink-400 text-sm font-bold mt-2 uppercase tracking-widest">{{ t[selectedRecipe.level] }}</p>
+                </div>
+
+                <div class="space-y-8">
+                    <!-- Ingredients List -->
+                    <section>
+                        <h4 class="font-bold text-gray-800 flex items-center gap-2 mb-4 text-lg">
+                            <span>🥗</span> {{ t.ingredients }}
+                        </h4>
+                        <div class="bg-gray-50 rounded-[2rem] p-6 space-y-3">
+                            <div v-for="ing in selectedRecipe.ingredients" class="flex justify-between text-sm items-center border-b border-gray-100 pb-2">
+                                <span class="text-gray-600 font-medium">{{ ing.name[lang] }}</span>
+                                <span class="font-bold text-pink-500 bg-white px-3 py-1 rounded-full shadow-sm">{{ ing.amount[lang] }}</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Step-by-Step Instructions with Icons -->
+                    <section>
+                        <h4 class="font-bold text-gray-800 flex items-center gap-2 mb-6 text-lg">
+                            <span>👩‍🍳</span> {{ t.howToMake }}
+                        </h4>
+                        <div class="space-y-4">
+                            <div v-for="(step, i) in selectedRecipe.steps[lang]" :key="i" class="step-box">
+                                <div class="step-icon">{{ step.icon }}</div>
+                                <div class="pt-1">
+                                    <p class="text-[10px] font-bold text-pink-300 uppercase mb-1">Step {{ i + 1 }}</p>
+                                    <p class="text-sm text-gray-700 leading-relaxed font-medium">{{ step.text }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <button @click="selectedRecipe = null" class="w-full mt-10 bg-gray-100 py-5 rounded-3xl font-bold text-gray-400 hover:bg-pink-50 hover:text-pink-500 transition-all">
+                    {{ t.close }}
+                </button>
+            </div>
+        </div>
+
+        <footer class="mt-12 text-center text-[10px] text-gray-300 font-bold tracking-widest uppercase">
+            © 2024 Bento Helper | Happy Cooking 🍙💕
+        </footer>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                const lang = ref('id');
+                const currentView = ref('A');
+                const selectedLevel = ref(null);
+                const selectedIngredients = ref([]);
+                const searchClicked = ref(false);
+                const customInput = ref('');
+                const selectedRecipe = ref(null);
+
+                const tDict = {
+                    id: {
+                        tabA: 'Pilih Level', tabB: 'Cari Bahan',
+                        questionA: 'Berapa banyak waktu yang kamu punya?',
+                        questionB: 'Masukkan semua bahan yang ada di kulkas!',
+                        easy: 'Gampang', medium: 'Lumayan', hard: 'Master',
+                        ingredients: 'Daftar Bahan', howToMake: 'Langkah Detail',
+                        noIngredients: 'Kosong nih, tambah bahan yuk!', findButton: 'Tampilkan Menu!',
+                        noResult: 'Maaf, tidak ada menu yang hanya pakai bahan pilihanmu saja.',
+                        placeholder: 'Ketik bahan... (Contoh: Nasi)', quickAdd: 'Bahan Populer',
+                        close: 'Selesai & Tutup'
+                    },
+                    jp: {
+                        tabA: 'レベルで選ぶ', tabB: '材料から選ぶ',
+                        questionA: '今日はどれくらい頑張りますか？',
+                        questionB: '冷蔵庫にある材料を教えてください！',
+                        easy: 'かんたん', medium: 'ふつう', hard: 'こだわり',
+                        ingredients: '材料リスト', howToMake: '詳しい作り方',
+                        noIngredients: '材料が選ばれていません', findButton: '提案してもらう！',
+                        noResult: 'その材料だけで作れるレシピが見つかりませんでした。',
+                        placeholder: '材料を入力...', quickAdd: '定番の材料',
+                        close: '閉じる'
+                    },
+                    en: {
+                        tabA: 'By Level', tabB: 'By Ingredients',
+                        questionA: 'How much effort can you put in?',
+                        questionB: 'Add all ingredients from your fridge!',
+                        easy: 'Easy', medium: 'Medium', hard: 'Hard',
+                        ingredients: 'Ingredient List', howToMake: 'Detailed Steps',
+                        noIngredients: 'No ingredients added yet', findButton: 'Find Recipes!',
+                        noResult: 'No menu matches your selected ingredients ONLY.',
+                        placeholder: 'Type ingredient...', quickAdd: 'Popular Ingredients',
+                        close: 'Done & Close'
+                    }
+                };
+
+                const t = computed(() => tDict[lang.value]);
+
+                const levels = [{ id: 'easy', emoji: '🐣' }, { id: 'medium', emoji: '🍱' }, { id: 'hard', emoji: '🎨' }];
+
+                const quickList = [
+                    { id: 'rice', name: { id: 'Nasi', jp: 'ごはん', en: 'Rice' } },
+                    { id: 'egg', name: { id: 'Telur', jp: 'たまご', en: 'Egg' } },
+                    { id: 'tuna', name: { id: 'Tuna', jp: 'ツナ', en: 'Tuna' } },
+                    { id: 'mayo', name: { id: 'Mayo', jp: 'マヨ', en: 'Mayo' } },
+                    { id: 'seaweed', name: { id: 'Nori', jp: '海苔', en: 'Seaweed' } },
+                    { id: 'chicken', name: { id: 'Ayam', jp: '鶏肉', en: 'Chicken' } },
+                    { id: 'broccoli', name: { id: 'Brokoli', jp: 'ブロッコリー', en: 'Broccoli' } },
+                    { id: 'sausage', name: { id: 'Sosis', jp: 'ウィンナー', en: 'Sausage' } },
+                    { id: 'salmon', name: { id: 'Salmon', jp: '鮭', en: 'Salmon' } }
+                ];
+
+                const recipes = [
+                    // EASY (5 MENU)
+                    {
+                        id: 1, level: 'easy', icon: '🍳',
+                        title: { id: 'Golden Tamagoyaki', jp: '黄金のたまご焼き', en: 'Golden Tamagoyaki' },
+                        description: { id: 'Lauk paling ikonik untuk bento.', jp: 'お弁当の主役といえばこれ。', en: 'The most iconic bento side dish.' },
+                        tags: ['egg'],
+                        ingredients: [{ name: { id: 'Telur', jp: 'たまご', en: 'Egg' }, amount: { id: '2 butir', jp: '2個', en: '2 pcs' } }],
+                        steps: {
+                            id: [
+                                { icon: '🥣', text: 'Kocok telur dalam mangkuk, tambahkan sejumput garam/gula.' },
+                                { icon: '🔥', text: 'Panaskan teflon anti lengket dengan sedikit minyak.' },
+                                { icon: '🥢', text: 'Tuang 1/3 telur, gulung setelah setengah matang.' },
+                                { icon: '🔁', text: 'Ulangi menuang sisa telur hingga gulungan menebal.' },
+                                { icon: '🔪', text: 'Dinginkan sebentar lalu potong sesuai selera.' }
+                            ],
+                            jp: [
+                                { icon: '🥣', text: 'ボウルに卵を割り、塩か砂糖を少々入れて混ぜます。' },
+                                { icon: '🔥', text: 'フライパンを熱し、薄く油を引きます。' },
+                                { icon: '🥢', text: '卵液の1/3を流し、固まってきたら端から巻きます。' },
+                                { icon: '🔁', text: '残りの卵液を数回に分けて流し、さらに巻いていきます。' },
+                                { icon: '🔪', text: '少し冷ましてから、食べやすい大きさに切ります。' }
+                            ],
+                            en: [
+                                { icon: '🥣', text: 'Whisk eggs in a bowl with a pinch of salt or sugar.' },
+                                { icon: '🔥', text: 'Heat a non-stick pan with a little bit of oil.' },
+                                { icon: '🥢', text: 'Pour 1/3 of the mixture, roll it once half-cooked.' },
+                                { icon: '🔁', text: 'Repeat with remaining mixture to build layers.' },
+                                { icon: '🔪', text: 'Let it cool slightly, then slice into pieces.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 2, level: 'easy', icon: '🍙',
+                        title: { id: 'Onigiri Tuna Mayo', jp: 'ツナマヨおにぎり', en: 'Tuna Mayo Onigiri' },
+                        description: { id: 'Simpel, praktis, dan mengenyangkan.', jp: '手軽で満足感のあるおにぎり。', en: 'Simple, practical, and filling.' },
+                        tags: ['tuna', 'mayo', 'rice', 'seaweed'],
+                        ingredients: [
+                            { name: { id: 'Nasi', jp: 'ごはん', en: 'Rice' }, amount: { id: '1 mangkuk', jp: '茶碗1杯', en: '1 bowl' } },
+                            { name: { id: 'Tuna Kaleng', jp: 'ツナ', en: 'Tuna' }, amount: { id: '1/2 kaleng', jp: '1/2缶', en: '1/2 can' } },
+                            { name: { id: 'Nori', jp: '海苔', en: 'Seaweed' }, amount: { id: '1 lembar', jp: '1枚', en: '1 sheet' } }
+                        ],
+                        steps: {
+                            id: [
+                                { icon: '🥣', text: 'Campur tuna kaleng dengan mayo hingga rata.' },
+                                { icon: '🍙', text: 'Bentuk nasi menjadi segitiga, beri isian tuna di tengah.' },
+                                { icon: '✨', text: 'Bungkus dengan selembar nori agar tangan tidak lengket.' }
+                            ],
+                            jp: [
+                                { icon: '🥣', text: 'ツナとマヨネーズをよく混ぜ合わせます。' },
+                                { icon: '🍙', text: 'ご飯に具を入れて、三角形に握ります。' },
+                                { icon: '✨', text: '海苔を巻いて完成です。' }
+                            ],
+                            en: [
+                                { icon: '🥣', text: 'Mix canned tuna with mayonnaise until smooth.' },
+                                { icon: '🍙', text: 'Shape rice into a triangle, put tuna filling inside.' },
+                                { icon: '✨', text: 'Wrap with seaweed to keep it tidy.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 3, level: 'easy', icon: '🐙',
+                        title: { id: 'Sosis Gurita', jp: 'タコさんウインナー', en: 'Octopus Sausage' },
+                        description: { id: 'Hanya butuh sosis dan 2 menit!', jp: 'ウインナーだけで作れる定番おかず。', en: 'Only need sausages and 2 minutes!' },
+                        tags: ['sausage'],
+                        ingredients: [{ name: { id: 'Sosis', jp: 'ウインナー', en: 'Sausage' }, amount: { id: '4 buah', jp: '4本', en: '4 pcs' } }],
+                        steps: {
+                            id: [
+                                { icon: '🔪', text: 'Potong bagian bawah sosis menjadi 8 bagian (kaki).' },
+                                { icon: '🔥', text: 'Goreng dengan sedikit minyak hingga kaki mekar.' },
+                                { icon: '👀', text: 'Beri hiasan mata dengan biji wijen hitam.' }
+                            ],
+                            jp: [
+                                { icon: '🔪', text: 'ウインナーの下半分を縦に十字に切り込みを入れます。' },
+                                { icon: '🔥', text: '焼くと足が開いてタコの形になります。' },
+                                { icon: '👀', text: '黒ごまで目をつけるとさらに可愛くなります。' }
+                            ],
+                            en: [
+                                { icon: '🔪', text: 'Slice the bottom half of the sausage into 8 segments.' },
+                                { icon: '🔥', text: 'Pan-fry until the "legs" curl up.' },
+                                { icon: '👀', text: 'Add eyes using black sesame seeds.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 4, level: 'easy', icon: '🥦',
+                        title: { id: 'Brokoli Kukus Mayo', jp: 'ブロッコリーマヨ', en: 'Steamed Broccoli Mayo' },
+                        description: { id: 'Sayuran sehat sebagai pemanis warna.', jp: '彩りと栄養をプラス。', en: 'Healthy greens for better color.' },
+                        tags: ['broccoli', 'mayo'],
+                        ingredients: [
+                            { name: { id: 'Brokoli', jp: 'ブロッコリー', en: 'Broccoli' }, amount: { id: '1/4 buah', jp: '1/4房', en: '1/4 head' } },
+                            { name: { id: 'Mayo', jp: 'マヨ', en: 'Mayo' }, amount: { id: '1 sdm', jp: '大さじ1', en: '1 tbsp' } }
+                        ],
+                        steps: {
+                            id: [
+                                { icon: '♨️', text: 'Rebus brokoli dalam air garam selama 2 menit.' },
+                                { icon: '🧴', text: 'Sajikan dengan cocolan mayones di sampingnya.' }
+                            ],
+                            jp: [
+                                { icon: '♨️', text: 'ブロッコリーを塩茹でします（約2分）。' },
+                                { icon: '🧴', text: 'マヨネーズを添えて完成です。' }
+                            ],
+                            en: [
+                                { icon: '♨️', text: 'Boil broccoli in salted water for 2 minutes.' },
+                                { icon: '🧴', text: 'Serve with a side of mayonnaise.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 5, level: 'easy', icon: '🥓',
+                        title: { id: 'Salmon Panggang Garam', jp: '鮭の塩焼き', en: 'Salted Salmon' },
+                        description: { id: 'Menu klasik yang selalu enak.', jp: 'お弁当のメインにぴったり。', en: 'A classic bento main dish.' },
+                        tags: ['salmon'],
+                        ingredients: [{ name: { id: 'Salmon', jp: '鮭', en: 'Salmon' }, amount: { id: '1 potong', jp: '1切', en: '1 slice' } }],
+                        steps: {
+                            id: [
+                                { icon: '🧂', text: 'Taburi salmon dengan garam secukupnya.' },
+                                { icon: '🔥', text: 'Panggang di wajan hingga kulitnya garing.' }
+                            ],
+                            jp: [
+                                { icon: '🧂', text: '鮭の両面に塩を振ります。' },
+                                { icon: '🔥', text: 'グリルやフライパンで皮がパリッとするまで焼きます。' }
+                            ],
+                            en: [
+                                { icon: '🧂', text: 'Sprinkle salt over the salmon slices.' },
+                                { icon: '🔥', text: 'Grill or pan-fry until the skin is crispy.' }
+                            ]
+                        }
+                    },
+
+                    // MEDIUM (5 MENU)
+                    {
+                        id: 6, level: 'medium', icon: '🍗',
+                        title: { id: 'Ayam Teriyaki', jp: '鶏の照り焼き', en: 'Chicken Teriyaki' },
+                        description: { id: 'Ayam manis gurih kesukaan semua orang.', jp: 'ご飯が進む甘辛い味付け。', en: 'Sweet and savory chicken everyone loves.' },
+                        tags: ['chicken', 'rice'],
+                        ingredients: [
+                            { name: { id: 'Ayam', jp: '鶏肉', en: 'Chicken' }, amount: { id: '150g', jp: '150g', en: '150g' } },
+                            { name: { id: 'Saus Teriyaki', jp: 'タレ', en: 'Sauce' }, amount: { id: '2 sdm', jp: '大さじ2', en: '2 tbsp' } }
+                        ],
+                        steps: {
+                            id: [
+                                { icon: '🔪', text: 'Potong ayam seukuran satu suapan.' },
+                                { icon: '🔥', text: 'Tumis ayam hingga matang kecokelatan.' },
+                                { icon: '🥘', text: 'Masukkan saus teriyaki, masak hingga kental.' }
+                            ],
+                            jp: [
+                                { icon: '🔪', text: '鶏肉を一口大に切ります。' },
+                                { icon: '🔥', text: 'フライパンで鶏肉をこんがり焼きます。' },
+                                { icon: '🥘', text: 'タレを加え、とろみがつくまで煮詰めます。' }
+                            ],
+                            en: [
+                                { icon: '🔪', text: 'Cut chicken into bite-sized pieces.' },
+                                { icon: '🔥', text: 'Pan-fry chicken until golden brown.' },
+                                { icon: '🥘', text: 'Add teriyaki sauce and simmer until glazed.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 7, level: 'medium', icon: '🍚',
+                        title: { id: 'Soboro Don', jp: '三色そぼろ丼', en: 'Soboro Don' },
+                        description: { id: 'Nasi dengan 3 warna cantik.', jp: '彩り豊かなそぼろご飯。', en: 'Beautiful 3-color rice bowl.' },
+                        tags: ['rice', 'egg', 'chicken'],
+                        ingredients: [
+                            { name: { id: 'Ayam Giling', jp: '鶏ひき肉', en: 'Minced Chicken' }, amount: { id: '100g', jp: '100g', en: '100g' } },
+                            { name: { id: 'Telur', jp: 'たまご', en: 'Egg' }, amount: { id: '1 butir', jp: '1 pc', en: '1 pc' } }
+                        ],
+                        steps: {
+                            id: [
+                                { icon: '🍳', text: 'Masak telur menjadi orak-arik halus.' },
+                                { icon: '🍗', text: 'Masak ayam giling dengan kecap dan gula.' },
+                                { icon: '🍱', text: 'Tata secara terpisah di atas nasi dalam kotak.' }
+                            ],
+                            jp: [
+                                { icon: '🍳', text: '卵を煎り卵にします。' },
+                                { icon: '🍗', text: 'ひき肉を甘辛く炒めます。' },
+                                { icon: '🍱', text: 'ご飯の上にきれいに並べて完成。' }
+                            ],
+                            en: [
+                                { icon: '🍳', text: 'Scramble the egg into fine crumbles.' },
+                                { icon: '🍗', text: 'Cook minced chicken with soy sauce and sugar.' },
+                                { icon: '🍱', text: 'Arrange side-by-side over rice in bento box.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 8, level: 'medium', icon: '🍤',
+                        title: { id: 'Karaage Crispy', jp: '鶏のから揚げ', en: 'Crispy Karaage' },
+                        description: { id: 'Ayam goreng ala Jepang.', jp: 'サクサクジューシーな揚げ物。', en: 'Japanese-style fried chicken.' },
+                        tags: ['chicken'],
+                        ingredients: [{ name: { id: 'Ayam', jp: '鶏肉', en: 'Chicken' }, amount: { id: '200g', jp: '200g', en: '200g' } }],
+                        steps: {
+                            id: [
+                                { icon: '🥣', text: 'Bumbui ayam dengan jahe dan bawang putih.' },
+                                { icon: '✨', text: 'Balur dengan tepung maizena.' },
+                                { icon: '🔥', text: 'Goreng dalam minyak panas hingga krispi.' }
+                            ],
+                            jp: [
+                                { icon: '🥣', text: '鶏肉を下味（生姜、にんにく）に漬けます。' },
+                                { icon: '✨', text: '片栗粉を全体にまぶします。' },
+                                { icon: '🔥', text: '油でカラッと揚げます。' }
+                            ],
+                            en: [
+                                { icon: '🥣', text: 'Marinate chicken with ginger and garlic.' },
+                                { icon: '✨', text: 'Coat with cornstarch.' },
+                                { icon: '🔥', text: 'Deep-fry until crispy and golden.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 9, level: 'medium', icon: '🥗',
+                        title: { id: 'Potato Salad', jp: 'ポテトサラダ', en: 'Potato Salad' },
+                        description: { id: 'Menu pendamping yang creamy.', jp: 'クリーミーで美味しい副菜。', en: 'Creamy side dish.' },
+                        tags: ['mayo'],
+                        ingredients: [{ name: { id: 'Mayo', jp: 'マヨネーズ', en: 'Mayo' }, amount: { id: '2 sdm', jp: '大さじ2', en: '2 tbsp' } }],
+                        steps: {
+                            id: [
+                                { icon: '🥔', text: 'Rebus kentang lalu hancurkan selagi panas.' },
+                                { icon: '🥣', text: 'Campur dengan mayo dan wortel cincang.' }
+                            ],
+                            jp: [
+                                { icon: '🥔', text: 'じゃがいもを茹でて熱いうちにつぶします。' },
+                                { icon: '🥣', text: 'マヨネーズと具材を混ぜ合わせます。' }
+                            ],
+                            en: [
+                                { icon: '🥔', text: 'Boil potatoes and mash while hot.' },
+                                { icon: '🥣', text: 'Mix with mayo and diced carrots.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 10, level: 'medium', icon: '🥓',
+                        title: { id: 'Beef Asparagus Roll', jp: '肉巻きアスパラ', en: 'Beef Asparagus Roll' },
+                        description: { id: 'Daging gulung sayur yang gurih.', jp: '野菜をたっぷり巻いた一品。', en: 'Savory vegetable meat rolls.' },
+                        tags: ['chicken'], // Simple tag for demo
+                        ingredients: [{ name: { id: 'Daging/Ayam', jp: '肉', en: 'Meat' }, amount: { id: '100g', jp: '100g', en: '100g' } }],
+                        steps: {
+                            id: [
+                                { icon: '🥬', text: 'Letakkan sayur di atas daging tipis.' },
+                                { icon: '🌀', text: 'Gulung rapat lalu panggang di teflon.' }
+                            ],
+                            jp: [
+                                { icon: '🥬', text: '薄切り肉でアスパラを巻きます。' },
+                                { icon: '🌀', text: '巻き終わりを下にして焼き上げます。' }
+                            ],
+                            en: [
+                                { icon: '🥬', text: 'Place asparagus on thinly sliced meat.' },
+                                { icon: '🌀', text: 'Roll it up tightly and pan-fry.' }
+                            ]
+                        }
+                    },
+
+                    // HARD (5 MENU)
+                    {
+                        id: 11, level: 'hard', icon: '🐼',
+                        title: { id: 'Panda Bento', jp: 'パンダ弁当', en: 'Panda Bento' },
+                        description: { id: 'Sangat lucu untuk anak-anak!', jp: '見た目がとっても可愛いキャラ弁。', en: 'Super cute for kids!' },
+                        tags: ['rice', 'seaweed', 'egg'],
+                        ingredients: [
+                            { name: { id: 'Nasi', jp: 'ごはん', en: 'Rice' }, amount: { id: '1 mangkuk', jp: '1 bowl', en: '1 bowl' } },
+                            { name: { id: 'Nori', jp: '海苔', en: 'Seaweed' }, amount: { id: '1 lembar', jp: '1 sheet', en: '1 sheet' } }
+                        ],
+                        steps: {
+                            id: [
+                                { icon: '🍙', text: 'Bentuk dua bola nasi (kepala dan badan).' },
+                                { icon: '✂️', text: 'Gunting nori untuk mata, telinga, dan tangan.' },
+                                { icon: '📍', text: 'Tempelkan nori ke nasi menggunakan pinset.' }
+                            ],
+                            jp: [
+                                { icon: '🍙', text: 'ご飯を丸く握って顔と体を作ります。' },
+                                { icon: '✂️', text: '海苔をパンダのパーツの形に切ります。' },
+                                { icon: '📍', text: 'ピンセットで丁寧にご飯に乗せます。' }
+                            ],
+                            en: [
+                                { icon: '🍙', text: 'Shape rice into head and body balls.' },
+                                { icon: '✂️', text: 'Cut seaweed for eyes, ears, and paws.' },
+                                { icon: '📍', text: 'Attach seaweed using tweezers for precision.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 12, level: 'hard', icon: '🌸',
+                        title: { id: 'Temari Sushi', jp: '手まり寿司', en: 'Temari Sushi' },
+                        description: { id: 'Sushi bulat yang sangat elegan.', jp: '見た目も華やかな丸いお寿司。', en: 'Very elegant round sushi.' },
+                        tags: ['rice', 'salmon', 'egg'],
+                        ingredients: [
+                            { name: { id: 'Salmon', jp: '鮭', en: 'Salmon' }, amount: { id: '50g', jp: '50g', en: '50g' } },
+                            { name: { id: 'Nasi', jp: 'ごはん', en: 'Rice' }, amount: { id: '1 mangkuk', jp: '1 bowl', en: '1 bowl' } }
+                        ],
+                        steps: {
+                            id: [
+                                { icon: '🍣', text: 'Letakkan ikan di atas plastik wrap.' },
+                                { icon: '🍙', text: 'Letakkan bola nasi di atas ikan.' },
+                                { icon: '🌀', text: 'Putar plastik hingga sushi bulat sempurna.' }
+                            ],
+                            jp: [
+                                { icon: '🍣', text: 'ラップの上に具材（鮭など）を乗せます。' },
+                                { icon: '🍙', text: 'その上にご飯を乗せてラップを絞ります。' },
+                                { icon: '🌀', text: '形を丸く整えて完成です。' }
+                            ],
+                            en: [
+                                { icon: '🍣', text: 'Place fish on a piece of plastic wrap.' },
+                                { icon: '🍙', text: 'Place a small rice ball on top.' },
+                                { icon: '🌀', text: 'Twist the wrap until it forms a ball.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 13, level: 'hard', icon: '🥟',
+                        title: { id: 'Gyoza Handmade', jp: '手作りギョーザ', en: 'Handmade Gyoza' },
+                        description: { id: 'Butuh teknik melipat yang rapi.', jp: '包む技術が必要な本格派。', en: 'Needs careful folding technique.' },
+                        tags: ['chicken'],
+                        ingredients: [{ name: { id: 'Ayam Giling', jp: 'ひき肉', en: 'Minced Meat' }, amount: { id: '100g', jp: '100g', en: '100g' } }],
+                        steps: {
+                            id: [
+                                { icon: '🥣', text: 'Campur daging giling dengan sayuran cincang.' },
+                                { icon: '🥟', text: 'Bungkus isian dengan kulit gyoza, lipat pinggirnya.' },
+                                { icon: '🔥', text: 'Panggang dengan sedikit air (steam fry).' }
+                            ],
+                            jp: [
+                                { icon: '🥣', text: 'ひき肉と野菜を混ぜてタネを作ります。' },
+                                { icon: '🥟', text: '皮の端にひだを作りながら丁寧に包みます。' },
+                                { icon: '🔥', text: 'フライパンで蒸し焼きにします。' }
+                            ],
+                            en: [
+                                { icon: '🥣', text: 'Mix minced meat with chopped vegetables.' },
+                                { icon: '🥟', text: 'Wrap filling and pleat the edges carefully.' },
+                                { icon: '🔥', text: 'Steam-fry in a pan until cooked.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 14, level: 'hard', icon: '🥩',
+                        title: { id: 'Tonkatsu Master', jp: 'とんかつマスター', en: 'Tonkatsu Master' },
+                        description: { id: 'Daging goreng tepung yang tebal.', jp: 'サクサクの本格揚げ物。', en: 'Thick breaded fried meat.' },
+                        tags: ['chicken'], // Used as substitute for meat tag
+                        ingredients: [{ name: { id: 'Daging', jp: '肉', en: 'Meat' }, amount: { id: '150g', jp: '150g', en: '150g' } }],
+                        steps: {
+                            id: [
+                                { icon: '🔨', text: 'Pukul daging agar empuk dan tipis.' },
+                                { icon: '✨', text: 'Balur: Tepung -> Telur -> Tepung Roti.' },
+                                { icon: '🔥', text: 'Goreng hingga cokelat keemasan.' }
+                            ],
+                            jp: [
+                                { icon: '🔨', text: 'お肉を叩いて柔らかくします。' },
+                                { icon: '✨', text: '小麦粉、卵、パン粉の順につけます。' },
+                                { icon: '🔥', text: 'きつね色になるまでカラッと揚げます。' }
+                            ],
+                            en: [
+                                { icon: '🔨', text: 'Pound meat to tenderize it.' },
+                                { icon: '✨', text: 'Coat: Flour -> Egg -> Breadcrumbs.' },
+                                { icon: '🔥', text: 'Deep fry until golden brown.' }
+                            ]
+                        }
+                    },
+                    {
+                        id: 15, level: 'hard', icon: '🎨',
+                        title: { id: 'Omusubi Flower', jp: 'お花のデコおにぎり', en: 'Omusubi Flower' },
+                        description: { id: 'Indah seperti taman bunga.', jp: 'お花が咲いたようなおにぎり。', en: 'Beautiful like a flower garden.' },
+                        tags: ['rice', 'sausage', 'egg'],
+                        ingredients: [
+                            { name: { id: 'Nasi', jp: 'ごはん', en: 'Rice' }, amount: { id: '1 mangkuk', jp: '1 bowl', en: '1 bowl' } },
+                            { name: { id: 'Sosis', jp: 'ウインナー', en: 'Sausage' }, amount: { id: '2 buah', jp: '2 pcs', en: '2 pcs' } }
+                        ],
+                        steps: {
+                            id: [
+                                { icon: '🍙', text: 'Buat bola nasi kecil-kecil.' },
+                                { icon: '🌸', text: 'Susun sosis dan telur agar menyerupai bunga.' },
+                                { icon: '✨', text: 'Hias dengan telaten agar tidak berantakan.' }
+                            ],
+                            jp: [
+                                { icon: '🍙', text: '小さな丸いおにぎりをいくつか作ります。' },
+                                { icon: '🌸', text: 'ウインナーや卵をお花に見立てて飾ります。' },
+                                { icon: '✨', text: '崩れないように丁寧に詰め合わせます。' }
+                            ],
+                            en: [
+                                { icon: '🍙', text: 'Make several small rice balls.' },
+                                { icon: '🌸', text: 'Arrange sausage and egg to look like petals.' },
+                                { icon: '✨', text: 'Decorate carefully to create a garden look.' }
+                            ]
+                        }
+                    }
+                ];
+
+                const recommendationsA = computed(() => {
+                    if (!selectedLevel.value) return [];
+                    return recipes.filter(r => r.level === selectedLevel.value);
+                });
+
+                const recommendationsB = ref([]);
+
+                const addIng = (item) => {
+                    if (!selectedIngredients.value.find(i => i.id === item.id)) {
+                        selectedIngredients.value.push(item);
+                    }
+                };
+
+                const addCustom = () => {
+                    const val = customInput.value.trim().toLowerCase();
+                    if (!val) return;
+                    const match = quickList.find(i => i.name.id.toLowerCase() === val || i.name.jp.toLowerCase() === val || i.name.en.toLowerCase() === val);
+                    if (match) addIng(match);
+                    else selectedIngredients.value.push({ id: 'c_'+Date.now(), name: { id: val, jp: val, en: val } });
+                    customInput.value = '';
+                };
+
+                const removeIng = (idx) => selectedIngredients.value.splice(idx, 1);
+
+                const selectLevel = (id) => {
+                    selectedLevel.value = id;
+                    selectedRecipe.value = null;
+                };
+
+                const findBento = () => {
+                    searchClicked.value = true;
+                    if (selectedIngredients.value.length === 0) {
+                        recommendationsB.value = [];
+                        return;
+                    }
+
+                    const owned = selectedIngredients.value.flatMap(i => [
+                        i.id.toLowerCase(),
+                        i.name.id.toLowerCase(),
+                        i.name.jp.toLowerCase(),
+                        i.name.en.toLowerCase()
+                    ]);
+
+                    // STRICT MATCH: Only show recipes where EVERY tag is owned by the user.
+                    recommendationsB.value = recipes.filter(recipe => {
+                        if (recipe.tags.length === 0) return false;
+                        return recipe.tags.every(tag => owned.some(o => o.includes(tag) || tag.includes(o)));
+                    });
+                };
+
+                const openDetail = (recipe) => {
+                    selectedRecipe.value = recipe;
+                };
+
+                return {
+                    lang, currentView, selectedLevel, selectedIngredients,
+                    t, levels, quickList, customInput, searchClicked,
+                    recommendationsA, recommendationsB, selectedRecipe,
+                    addIng, addCustom, removeIng, selectLevel, findBento, openDetail
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
